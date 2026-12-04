@@ -674,8 +674,8 @@ pub enum Cmd {
     /// `moagan repair` — reconcile filesystem vs SQLite (D.14.3 +
     /// D.28.1/3/4/5). Three orthogonal operations, each gated by
     /// its own flag:
-    ///   --cleanup-orphans    D.28.3 — remove `*.tmp.<uuid>` and
-    ///                                stale `*.lock` files.
+    ///   --cleanup-orphans    D.28.3 — remove stale `*.tmp.<uuid>`
+    ///                                and `*.lock` files.
     ///   --reindex-artifacts  D.28.5 — sync the per-kind artefact
     ///                                count cache.
     ///   --recover-zombies    D.28.4 — mark stale `running` runs
@@ -687,7 +687,7 @@ pub enum Cmd {
     /// destructive plan; without it, a non-empty plan returns
     /// `Error::NeedsInput` (exit 10).
     Repair {
-        /// D.28.3: clean `*.tmp.<uuid>` and stale `*.lock` files.
+        /// D.28.3: clean stale `*.tmp.<uuid>` and `*.lock` files.
         #[arg(long, default_value_t = false)]
         cleanup_orphans: bool,
         /// D.28.5: reconcile the per-kind artefact count cache.
@@ -2477,7 +2477,7 @@ mod tests {
             .join("proposals");
         std::fs::create_dir_all(&proposals_dir).expect("mkdir");
         let orphan = proposals_dir.join("p_001.json.tmp.deadbeef01234567");
-        std::fs::write(&orphan, b"orphan").expect("write orphan");
+        crate::reconcile::write_stale_tmp(&orphan, b"orphan");
         drop(db);
 
         let cfg = Config::default();

@@ -18,8 +18,10 @@
 //!
 //! Recovery semantics:
 //! - `cleanup_orphans`: every `*.tmp.<uuid>` atomic-write leftover
-//!   inside `home.runs_dir()/<id>/` is removed. Stale top-level
-//!   `*.lock` files older than `STALE_LOCK_SECS` are removed as well.
+//!   inside `home.runs_dir()/<id>/` older than `STALE_TMP_SECS` is
+//!   removed; a younger one may be a write in flight in another
+//!   process and is kept (#1074). Stale top-level `*.lock` files
+//!   older than `STALE_LOCK_SECS` are removed as well.
 //!   See [`cleanup_orphans`] for the matching reindex-safe variant.
 //! - `recover_zombies`: every run whose `status = 'running'` and
 //!   `updated_unix < now - ZOMBIE_HEARTBEAT_SECS` is flipped to
@@ -44,6 +46,14 @@ use crate::storage::sqlite::Db;
 /// 1 h is considered abandoned (the process that took the lock has
 /// been dead long enough for the OS to have reaped the PID).
 pub const STALE_LOCK_SECS: i64 = 3600;
+
+/// Age threshold for `*.tmp.<hex>` atomic-write leftovers in
+/// `cleanup_orphans`. `AtomicWriter` renames its temp file as soon
+/// as the write completes, so a temp file younger than this may be
+/// a write in flight in another process (a concurrent run, #1074)
+/// and is kept; one older than 1 h is left behind by a process that
+/// died mid-write.
+pub const STALE_TMP_SECS: i64 = 3600;
 
 /// Zombie heartbeat threshold for `recover_zombies`. Two hours
 /// matches the existing `interrupted` semantics elsewhere in the
@@ -98,8 +108,9 @@ pub fn startup_reconcile(
 }
 
 /// D.28.3 — walk the runs dir for `*.tmp.<uuid>` atomic-write
-/// leftovers and `*.lock` files with `mtime > STALE_LOCK_SECS`.
-/// Returns the number of files actually removed.
+/// leftovers with `mtime > STALE_TMP_SECS` and `*.lock` files with
+/// `mtime > STALE_LOCK_SECS`. Returns the number of files actually
+/// removed.
 ///
 /// This is the non-interactive variant used at startup: every
 /// orphan that the walk discovers is removed without prompting.
@@ -204,9 +215,11 @@ fn resolve_target_runs_for_cleanup(home: &MoaganHome) -> Result<Vec<RunId>> {
 /// Build the list of files the cleanup pass would delete. Two
 /// patterns:
 ///
-/// 1. `<run_dir>/**/*.tmp.<hex>` — atomic-write leftovers from
-///    `AtomicWriter` (`src/atomic/writer.rs` writes `<dest>.tmp.<hex>`
-///    then renames on success).
+/// 1. `<run_dir>/**/*.tmp.<hex>` with `mtime > STALE_TMP_SECS` —
+///    atomic-write leftovers from `AtomicWriter`
+///    (`src/atomic/writer.rs` writes `<dest>.tmp.<hex>` then renames
+///    on success). A younger temp file may belong to a write in
+///    flight in another process, so it is not planned (#1074).
 /// 2. `<runs_dir>/*.lock` with `mtime > STALE_LOCK_SECS` — abandoned
 ///    per-run lock files at the top of the runs dir.
 pub fn plan_cleanup(home: &MoaganHome, target_runs: &[RunId]) -> Result<Vec<PathBuf>> {
@@ -217,8 +230,11 @@ pub fn plan_cleanup(home: &MoaganHome, target_runs: &[RunId]) -> Result<Vec<Path
         return Ok(out);
     }
 
-    // 1. *.tmp.<hex> inside every target run dir.
+    let now = crate::time::now_unix_secs();
+
+    // 1. Stale *.tmp.<hex> inside every target run dir.
     let mut atomic_count = 0usize;
+    let mut fresh_tmp_kept = 0usize;
     for id in target_runs {
         let run_dir = home.run_dir(*id);
         for entry in WalkDir::new(run_dir.root())
@@ -230,19 +246,32 @@ pub fn plan_cleanup(home: &MoaganHome, target_runs: &[RunId]) -> Result<Vec<Path
             if !path.is_file() {
                 continue;
             }
-            if is_atomic_tmp(path) {
+            if !is_atomic_tmp(path) {
+                continue;
+            }
+            let Some(age_secs) = entry.metadata().ok().and_then(|m| mtime_age_secs(&m, now)) else {
+                continue;
+            };
+            if age_secs > STALE_TMP_SECS {
                 out.push(path.to_path_buf());
                 atomic_count += 1;
+            } else {
+                tracing::trace!(
+                    path = %path.display(),
+                    age_secs,
+                    "reconcile::plan_cleanup: fresh tmp kept (write may be in flight)"
+                );
+                fresh_tmp_kept += 1;
             }
         }
     }
     tracing::trace!(
         atomic_count,
+        fresh_tmp_kept,
         "reconcile::plan_cleanup: tmp leftovers collected"
     );
 
     // 2. Stale `*.lock` at the top of `home.runs_dir()`.
-    let now = crate::time::now_unix_secs();
     let mut lock_count = 0usize;
     for entry in std::fs::read_dir(&runs_root)? {
         let entry = entry?;
@@ -253,19 +282,13 @@ pub fn plan_cleanup(home: &MoaganHome, target_runs: &[RunId]) -> Result<Vec<Path
         if !is_lock_file(&path) {
             continue;
         }
-        let modified = match entry.metadata() {
-            Ok(m) => m.modified().ok(),
-            Err(_) => None,
+        let Some(age_secs) = entry.metadata().ok().and_then(|m| mtime_age_secs(&m, now)) else {
+            continue;
         };
-        let Some(modified) = modified else { continue };
-        let modified_unix = modified
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
-        if now - modified_unix > STALE_LOCK_SECS {
+        if age_secs > STALE_LOCK_SECS {
             tracing::trace!(
                 path = %path.display(),
-                age_secs = now - modified_unix,
+                age_secs,
                 "reconcile::plan_cleanup: stale lock"
             );
             out.push(path);
@@ -274,11 +297,40 @@ pub fn plan_cleanup(home: &MoaganHome, target_runs: &[RunId]) -> Result<Vec<Path
     }
     tracing::debug!(
         atomic = atomic_count,
+        fresh_tmp_kept,
         stale_locks = lock_count,
         total = out.len(),
         "reconcile::plan_cleanup: exit"
     );
     Ok(out)
+}
+
+/// Seconds between `meta`'s mtime and `now`, or `None` when the
+/// platform does not report an mtime (the caller then keeps the
+/// file).
+fn mtime_age_secs(meta: &std::fs::Metadata, now: i64) -> Option<i64> {
+    let modified = meta.modified().ok()?;
+    let modified_unix = modified
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    Some(now - modified_unix)
+}
+
+/// Test helper: write `data` to `path` and backdate its mtime past
+/// [`STALE_TMP_SECS`], so `cleanup_orphans` treats it as an orphan
+/// left by a dead process rather than a write in flight.
+#[cfg(test)]
+pub(crate) fn write_stale_tmp(path: &Path, data: &[u8]) {
+    std::fs::write(path, data).expect("write stale tmp");
+    let aged = std::time::SystemTime::now()
+        .checked_sub(std::time::Duration::from_secs(STALE_TMP_SECS as u64 + 60))
+        .expect("system time must support subtraction");
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .and_then(|f| f.set_modified(aged))
+        .expect("backdate stale tmp");
 }
 
 /// `*.tmp.<hex>` heuristic. The atomic writer appends
@@ -460,7 +512,7 @@ mod tests {
         let proposals = tmp.join(".runs").join(run_id.to_string()).join("proposals");
         std::fs::create_dir_all(&proposals).unwrap();
         let orphan = proposals.join("p_001.json.tmp.deadbeef01234567");
-        std::fs::write(&orphan, b"orphan").unwrap();
+        write_stale_tmp(&orphan, b"orphan");
 
         let home = MoaganHome::at(tmp.clone());
         let removed = cleanup_orphans(&home).expect("cleanup must succeed");
@@ -468,6 +520,38 @@ mod tests {
         assert!(!orphan.exists(), "orphan must be gone");
 
         // `_keep` (TempDir) drops at end of test → dir cleaned up.
+    }
+
+    /// #1074: a `*.tmp.<hex>` younger than `STALE_TMP_SECS` may be
+    /// an atomic write in flight in another process (a concurrent
+    /// `moagan discover`). `cleanup_orphans` must keep it, so the
+    /// writer's rename still finds it, and remove only the stale one.
+    #[test]
+    fn cleanup_orphans_keeps_fresh_tmp_of_live_run() {
+        let (_keep, tmp) = unique_tmp("clean-fresh-tmp");
+        let live_run = RunId::new();
+        let live_dir = tmp.join(".runs").join(live_run.to_string());
+        std::fs::create_dir_all(&live_dir).unwrap();
+        let in_flight = live_dir.join("discover_run.json.tmp.f8d347d5c73c00d2");
+        std::fs::write(&in_flight, b"in flight").unwrap();
+        let dead_run = RunId::new();
+        let dead_dir = tmp
+            .join(".runs")
+            .join(dead_run.to_string())
+            .join("proposals");
+        std::fs::create_dir_all(&dead_dir).unwrap();
+        let orphan = dead_dir.join("p_001.json.tmp.deadbeef01234567");
+        write_stale_tmp(&orphan, b"orphan");
+
+        let home = MoaganHome::at(tmp.clone());
+        let plan = plan_cleanup_for_report(&home).expect("plan must succeed");
+        assert_eq!(plan, vec![orphan.clone()], "only the stale tmp is planned");
+        let removed = cleanup_orphans(&home).expect("cleanup must succeed");
+        assert_eq!(removed, 1, "only the stale tmp is removed");
+        assert!(!orphan.exists(), "stale tmp must be gone");
+        assert!(in_flight.exists(), "fresh tmp must survive");
+        std::fs::rename(&in_flight, live_dir.join("discover_run.json"))
+            .expect("the writer's rename must still succeed");
     }
 
     /// `recover_zombies` flips a stale `running` row to
@@ -527,7 +611,7 @@ mod tests {
             .join("proposals");
         std::fs::create_dir_all(&proposals).unwrap();
         let orphan = proposals.join("p_001.json.tmp.deadbeef01234567");
-        std::fs::write(&orphan, b"orphan").unwrap();
+        write_stale_tmp(&orphan, b"orphan");
 
         // Zombie: stale `running` row.
         let zombie = RunId::new();

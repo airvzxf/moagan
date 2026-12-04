@@ -6,9 +6,11 @@
 //! exactly the safety level they need:
 //!
 //! - `--cleanup-orphans` (D.28.3): removes `*.tmp.<uuid>` atomic
-//!   write leftovers inside `home.runs_dir()/<id>/` and stale
-//!   `*.lock` files at the top of `home.runs_dir()`. Destructive,
-//!   so `--yes` is required when there is at least one match.
+//!   write leftovers older than `STALE_TMP_SECS` inside
+//!   `home.runs_dir()/<id>/` (a younger one may be a write in
+//!   flight in another process) and stale `*.lock` files at the
+//!   top of `home.runs_dir()`. Destructive, so `--yes` is required
+//!   when there is at least one match.
 //! - `--reindex-artifacts` (D.28.5): reconciles filesystem vs the
 //!   `run_artifacts` table for the four primary artefact kinds
 //!   (`proposals`, `theses`, `evaluations`, `critiques`).
@@ -158,8 +160,8 @@ pub fn run(args: RepairArgs) -> Result<i32> {
 // -- D.28.3: --cleanup-orphans ------------------------------------
 
 /// D.28.3: walk the runs dir for `*.tmp.<uuid>` atomic-write
-/// leftovers and `*.lock` files with `mtime > STALE_LOCK_SECS`.
-/// Delegates the actual walk-and-delete to
+/// leftovers with `mtime > STALE_TMP_SECS` and `*.lock` files with
+/// `mtime > STALE_LOCK_SECS`. Delegates the actual walk-and-delete to
 /// [`crate::reconcile::cleanup_orphans`] so the manual
 /// `moagan repair --cleanup-orphans` path and the auto startup
 /// reconcile path share one implementation.
@@ -572,7 +574,7 @@ mod tests {
         let run_dir = tmp.join(".runs").join(run_id.to_string()).join("proposals");
         std::fs::create_dir_all(&run_dir).unwrap();
         let target = run_dir.join("p_001.json.tmp.deadbeef01234567");
-        std::fs::write(&target, b"orphan").unwrap();
+        crate::reconcile::write_stale_tmp(&target, b"orphan");
 
         let guard = lock_home_env(&tmp);
         let rc = run(args_with(&["cleanup", "dry"])).expect("dry-run must not error");
@@ -591,7 +593,7 @@ mod tests {
         let run_dir = tmp.join(".runs").join(run_id.to_string()).join("proposals");
         std::fs::create_dir_all(&run_dir).unwrap();
         let target = run_dir.join("p_001.json.tmp.deadbeef01234567");
-        std::fs::write(&target, b"orphan").unwrap();
+        crate::reconcile::write_stale_tmp(&target, b"orphan");
 
         let guard = lock_home_env(&tmp);
         let rc = run(args_with(&["cleanup", "yes"])).expect("with-yes must not error");
@@ -611,7 +613,7 @@ mod tests {
         let run_dir = tmp.join(".runs").join(run_id.to_string()).join("proposals");
         std::fs::create_dir_all(&run_dir).unwrap();
         let target = run_dir.join("p_001.json.tmp.deadbeef01234567");
-        std::fs::write(&target, b"orphan").unwrap();
+        crate::reconcile::write_stale_tmp(&target, b"orphan");
 
         let guard = lock_home_env(&tmp);
         let err =
@@ -849,12 +851,12 @@ mod tests {
         let target_proposals = tmp.join(".runs").join(target.to_string()).join("proposals");
         std::fs::create_dir_all(&target_proposals).unwrap();
         let target_orphan = target_proposals.join("p_001.json.tmp.deadbeef01234567");
-        std::fs::write(&target_orphan, b"target orphan").unwrap();
+        crate::reconcile::write_stale_tmp(&target_orphan, b"target orphan");
         // Other run also gets one orphan.
         let other_proposals = tmp.join(".runs").join(other.to_string()).join("proposals");
         std::fs::create_dir_all(&other_proposals).unwrap();
         let other_orphan = other_proposals.join("p_001.json.tmp.cafebabe01234567");
-        std::fs::write(&other_orphan, b"other orphan").unwrap();
+        crate::reconcile::write_stale_tmp(&other_orphan, b"other orphan");
 
         let home = crate::fs_layout::MoaganHome::at(tmp.clone());
         // Scoped: --cleanup-orphans --dry-run --run <target>.
@@ -901,11 +903,11 @@ mod tests {
         let target_proposals = tmp.join(".runs").join(target.to_string()).join("proposals");
         std::fs::create_dir_all(&target_proposals).unwrap();
         let target_orphan = target_proposals.join("p_001.json.tmp.deadbeef01234567");
-        std::fs::write(&target_orphan, b"target orphan").unwrap();
+        crate::reconcile::write_stale_tmp(&target_orphan, b"target orphan");
         let other_proposals = tmp.join(".runs").join(other.to_string()).join("proposals");
         std::fs::create_dir_all(&other_proposals).unwrap();
         let other_orphan = other_proposals.join("p_001.json.tmp.cafebabe01234567");
-        std::fs::write(&other_orphan, b"other orphan").unwrap();
+        crate::reconcile::write_stale_tmp(&other_orphan, b"other orphan");
 
         let home = crate::fs_layout::MoaganHome::at(tmp.clone());
         let mut args = args_with(&["cleanup", "yes"]);

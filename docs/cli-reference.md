@@ -198,7 +198,7 @@ _`moagan diff <run_a> <run_b>` — cross-run comparison (D.14.2). Wraps `telemet
 
 # repair
 
-_`moagan repair` — reconcile filesystem vs SQLite (D.14.3 + D.28.1/3/4/5). Three orthogonal operations, each gated by its own flag: --cleanup-orphans    D.28.3 — remove `*.tmp.<uuid>` and stale `*.lock` files. --reindex-artifacts  D.28.5 — sync the per-kind artefact count cache. --recover-zombies    D.28.4 — mark stale `running` runs as `interrupted`. At least one of the three is required. `--run <id>` scopes every operation to a single run; without it, the dispatch walks every run in the SQLite index. `--dry-run` prints the plan without touching disk or SQLite. `--yes` confirms a destructive plan; without it, a non-empty plan returns `Error::NeedsInput` (exit 10)_
+_`moagan repair` — reconcile filesystem vs SQLite (D.14.3 + D.28.1/3/4/5). Three orthogonal operations, each gated by its own flag: --cleanup-orphans    D.28.3 — remove stale `*.tmp.<uuid>` and `*.lock` files. --reindex-artifacts  D.28.5 — sync the per-kind artefact count cache. --recover-zombies    D.28.4 — mark stale `running` runs as `interrupted`. At least one of the three is required. `--run <id>` scopes every operation to a single run; without it, the dispatch walks every run in the SQLite index. `--dry-run` prints the plan without touching disk or SQLite. `--yes` confirms a destructive plan; without it, a non-empty plan returns `Error::NeedsInput` (exit 10)_
 
 **Usage:** `moagan repair [OPTIONS]`
 
@@ -206,7 +206,7 @@ _`moagan repair` — reconcile filesystem vs SQLite (D.14.3 + D.28.1/3/4/5). Thr
 
 | Flag | Long | Short | Type | Default | Env | Required | Description |
 |---|---|---|---|---|---|---|---|
-| `--cleanup-orphans` | `--cleanup-orphans` |  | `CLEANUP_ORPHANS` | `false` |  | no | D.28.3: clean `*.tmp.<uuid>` and stale `*.lock` files |
+| `--cleanup-orphans` | `--cleanup-orphans` |  | `CLEANUP_ORPHANS` | `false` |  | no | D.28.3: clean stale `*.tmp.<uuid>` and `*.lock` files |
 | `--reindex-artifacts` | `--reindex-artifacts` |  | `REINDEX_ARTIFACTS` | `false` |  | no | D.28.5: reconcile the per-kind artefact count cache |
 | `--recover-zombies` | `--recover-zombies` |  | `RECOVER_ZOMBIES` | `false` |  | no | D.28.4: mark stale `running` runs as `interrupted` |
 | `--yes` | `--yes` |  | `YES` | `false` |  | no | Confirm a destructive plan; without it the dispatcher returns `Error::NeedsInput` |

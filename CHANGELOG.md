@@ -98,6 +98,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Concurrent runs no longer delete each other's writes in flight**
+  (#1074). The startup reconcile removed every `*.tmp.<hex>` under
+  the runs dir, including the temp file of an atomic write that a
+  run in another process was about to rename, so that run died at
+  start-up with exit 8 (`rename … discover_run.json.tmp.… : No such
+  file or directory`). Of 14 `discover` processes launched together
+  against one home, two died this way. A temp file is now removed
+  only once its mtime is older than 1 h (`STALE_TMP_SECS`, the same
+  age as stale `*.lock` files), at start-up and in `moagan repair
+  --cleanup-orphans`.
+
 - **Slow reasoning answers are no longer cut at 180 s** (#1075). The
   OpenAI-compatible client had a fixed 180 s timeout for the whole
   request. Reasoning models behind OpenRouter (GLM 5.3 on its fp8
