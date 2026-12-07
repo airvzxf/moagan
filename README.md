@@ -4,8 +4,16 @@
 [![release](https://github.com/airvzxf/moagan/actions/workflows/release.yml/badge.svg)](https://github.com/airvzxf/moagan/actions/workflows/release.yml)
 [![codeql](https://github.com/airvzxf/moagan/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/airvzxf/moagan/actions/workflows/codeql.yml)
 [![cargo-audit](https://github.com/airvzxf/moagan/actions/workflows/cargo-audit.yml/badge.svg?branch=main)](https://github.com/airvzxf/moagan/actions/workflows/cargo-audit.yml)
-[![Dependabot](https://img.shields.io/badge/dependabot-enabled-02569b?logo=dependabot)](https://github.com/airvzxf/moagan/blob/main/.github/dependabot.yml)
 [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](https://github.com/airvzxf/moagan/blob/main/LICENSE)
+
+> **Archived (2026-12-07).** The Rust pipeline described below is frozen
+> at tag [`rust-final`](https://github.com/airvzxf/moagan/tree/rust-final)
+> and no longer maintained; its open issues and dependency PRs were
+> closed. Moagan is being rebuilt around a smaller idea: frontier models
+> from different vendors each write a full proposal, their decisions are
+> compared (consensus, unique ideas, conflicts, gaps), and the owner
+> adopts or rejects them in a decision ledger that feeds the next round.
+> The new prototype will live in this repository.
 
 > Multi-agent system for technical problems through massive solution exploration, curation, and ranking.
 
