@@ -48,9 +48,10 @@ anonymous.
 ## Out of scope
 
 - Vulnerabilities in *upstream* crates we don't own (`tokio`, `reqwest`,
-  `rusqlite`, etc.). Report those to the upstream maintainer. The nightly
-  `cargo-audit` workflow reports advisories that reach `Cargo.lock` in
-  one tracking issue; we bump the crate, or record in
+  `rusqlite`, etc.). Report those to the upstream maintainer. The
+  `cargo-audit` workflow checks `Cargo.lock` when the dependencies
+  change, and a manual `track_issue` run reports advisories in one
+  tracking issue; we bump the crate, or record in
   `.cargo/audit.toml` why the advisory does not apply.
 - Vulnerabilities in the LLM provider (MiniMax). Contact the provider
   directly. The `MOAGAN_PROVIDER` abstraction should never blind-trust
