@@ -39,8 +39,9 @@ dashboard.html
 phases.jsonl.gz
 calls.jsonl.gz
 
-# Claude / opencode scratch
-.claude/
+# Claude / opencode scratch (the council skill prototype is tracked)
+.claude/*
+!.claude/skills/
 .opencode/
 
 # proptest regression seeds (re-saved on every failed property test
