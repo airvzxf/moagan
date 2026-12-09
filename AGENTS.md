@@ -436,13 +436,21 @@ the trust anchor would be the same object being verified.
   Current entry: `israel.alberto.rv@gmail.com` (ED25519, fingerprint
   `SHA256:POu2Sr8ILb1IM05Vh1cGU3xivjx05QjWoWYhdLc6YHA`).
 - **`.github/trusted-signers.asc`** — PGP backend. The maintainer's
-  RSA primary key (long ID `414687A3CD7E65B9`, full fingerprint
-  `82DE44111B30F91F55BCEB1F414687A3CD7E65B9`) in ASCII-armored
-  form. Imported into the runner's keyring **only when the tag
-  being verified is PGP-signed** (v0.13.3 and earlier). For
-  v0.13.4+ SSH-signed tags the file is optional — this keeps the
-  documented key-removal path below intact when the maintainer
-  eventually drops the legacy GPG key.
+  two PGP primary keys in ASCII-armored form: the RSA key (long ID
+  `414687A3CD7E65B9`, full fingerprint
+  `82DE44111B30F91F55BCEB1F414687A3CD7E65B9`), which signed the
+  PGP-signed tags up to v0.24.0, and the Ed25519 key (long ID
+  `4CC61D0BC2EBC674`, full fingerprint
+  `C45BC7D2FF939BE4E68BE2444CC61D0BC2EBC674`), which signs the tags
+  after v0.24.0. The RSA key stays so the older tags keep
+  verifying. The Ed25519 key expires on 2028-06-23: when its expiry
+  is extended, re-export it into this file, or the runner sees an
+  expired key and `git verify-tag` rejects the tag. Imported into
+  the runner's keyring **only when the tag being verified is
+  PGP-signed**. For SSH-signed tags (most of v0.13.4–v0.14.10) the
+  file is optional — this keeps the documented key-removal path
+  below intact when the maintainer eventually drops the legacy GPG
+  key.
 
 `git verify-tag` auto-detects which backend the tag used, so both
 formats are supported without conditional logic in the workflow.
