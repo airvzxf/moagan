@@ -73,6 +73,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Release tags can be signed with the maintainer's Ed25519 PGP
+  key.** `.github/trusted-signers.asc` now also holds
+  `C45BC7D2FF939BE4E68BE2444CC61D0BC2EBC674`, the key that signs the
+  tags after v0.24.0. The RSA key `414687A3CD7E65B9` stays, so the
+  older tags keep verifying.
 - **Five RustSec advisories cleared; the nightly `cargo-audit` is
   green again.** `rustls-webpki` 0.103.15 → 0.103.16
   (RUSTSEC-2026-0382) and `webpki-roots` 1.0.9 → 1.0.10

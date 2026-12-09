@@ -347,9 +347,13 @@ the source of truth, with no release-flow changes.
   ED25519 key (fingerprint
   `SHA256:POu2Sr8ILb1IM05Vh1cGU3xivjx05QjWoWYhdLc6YHA`,
   principal `israel.alberto.rv@gmail.com`).
-- `.github/trusted-signers.asc` is the public key block exported
-  from the maintainer's primary PGP key (long ID `414687A3CD7E65B9`,
-  full fingerprint `82DE44111B30F91F55BCEB1F414687A3CD7E65B9`).
+- `.github/trusted-signers.asc` holds the public key blocks exported
+  from the maintainer's PGP primary keys: the RSA key (long ID
+  `414687A3CD7E65B9`, full fingerprint
+  `82DE44111B30F91F55BCEB1F414687A3CD7E65B9`) and, since
+  2026-12-09, the Ed25519 key that signs the tags after v0.24.0
+  (long ID `4CC61D0BC2EBC674`, full fingerprint
+  `C45BC7D2FF939BE4E68BE2444CC61D0BC2EBC674`).
 - The `validate-tag-input` job (regex `^v[0-9]+\.[0-9]+\.[0-9]+$`)
   and the pinned `build-release` checkout (the immutable
   `tag_commit` output of `verify-tag-reachability`) are the

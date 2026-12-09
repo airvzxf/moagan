@@ -68,6 +68,7 @@ anonymous.
 - We do not publish a CVE before a fix is available unless disclosure
   is forced (e.g. the report is already public).
 - We do not retroactively re-sign tags. Releases shipped before this
-  policy was published are signed with the same key that signs new
-  commits (414687A3CD7E65B9) but were not created with this triage
-  SLA in mind.
+  policy was published are signed with the key that signed commits
+  at the time (414687A3CD7E65B9; new commits and tags use
+  4CC61D0BC2EBC674) but were not created with this triage SLA in
+  mind.
