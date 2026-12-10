@@ -1,19 +1,99 @@
 # Moagan
 
+> **Closed on 2026-12-10. Moagan is not viable and is no longer
+> developed; this repository is archived (read-only).** Experiments
+> whose pass and fail criteria were written down before they ran showed
+> that neither form of Moagan gives a gain large enough to be worth its
+> time and cost. The results and the reasons are below.
+
+## Why Moagan was closed
+
+Moagan set out to answer technical design questions better than a
+single frontier model can. It took two forms, one after the other. Both
+were tested on the same real project, an inventory app, and neither
+passed.
+
+### 1. Mass sampling, curation and ranking (the Rust pipeline): lost
+
+The pipeline generated 90,529 candidate theses with a cheap model
+(MiniMax M3), grouped them into 8,784 ideas over 27 decision areas, and
+composed a solution from that library. In a blind test (October to
+December 2026), three solutions composed from the library competed area
+by area with four direct answers from frontier models (Claude Opus 5.5
+and Gemini 4, each once plain and once deliberate).
+
+- To win, the composed solutions had to take at least 18 of the 27
+  areas. They took **3**. The direct Gemini answers took 21 and the
+  direct Claude answers took 2.
+- The same Claude model scored the same with and without the library
+  (1 area each): the library added nothing.
+- Two blind LLM judges (Claude Sonnet and Gemini) came to the same
+  3 of 27.
+
+Volume from one cheap model did not help. What helped was a second
+frontier model from another vendor.
+
+### 2. A council of frontier models from different vendors: too little for too much
+
+The rebuilt idea: three to five frontier models from different vendors
+each write a full proposal, their decisions are compared (consensus,
+unique ideas, conflicts, gaps), and the owner adopts or rejects each
+one in a decision ledger that feeds the next round. It was tested by
+replaying the project from its one-line idea and counting how many of
+the 49 decisions the project really made each approach reached, with
+two runs per approach, scored by judges from model families that took
+no part in the runs.
+
+- The council reached **28 of 49** decisions. Opus alone in a plain
+  chat reached 18.5: a 1.5× gain. Opus with the same ledger process
+  reached 24, and so did four Opus copies run as a council; mixing
+  vendors added 4 decisions over that (1.17×).
+- A full council run took **74–76 minutes**, against 10–11 for Opus in
+  a chat. A single round took 10 to 22 minutes.
+- It produced 15,000–17,000 words to read, about **5 times** the chat.
+- It cost about **12 USD** of Claude usage (at API list prices) plus
+  4 USD of OpenRouter per run, against about 3 USD for Opus in a chat.
+
+The council did not fail this experiment: it covered more decisions
+than any other approach. It was closed because the gain is moderate
+and its price does not fit daily use.
+
+### 3. The bar it had to meet
+
+To be worth using, Moagan had to make a clear, noticeable difference
+and fit into a normal working session: be called at the start of a
+project or at each decision, answer in under 10 minutes, keep the
+session's context small, cost little per query, and need no
+pay-per-call API spending on top of existing subscriptions. A 1.5× gain
+that takes 75 minutes and five times the reading does not meet that
+bar. Using it at each decision was never even tested, because one round
+already takes longer than 10 minutes.
+
+## What remains
+
+The one lesson that held in every experiment: a second frontier model
+from another vendor finds things the first one misses. That needs no
+product. Asking such a model for a short second opinion on a plan or a
+decision (about ten lines, in under a minute) keeps most of the value.
+
+This repository keeps, for reference only:
+
+- the Rust pipeline, frozen at tag
+  [`rust-final`](https://github.com/airvzxf/moagan/tree/rust-final);
+  everything after this section describes it;
+- the council prototype used in the experiments, in
+  [`.claude/skills/council/`](.claude/skills/council/).
+
+---
+
+*Everything below documents the archived Rust pipeline. It is kept for
+reference and is no longer maintained.*
+
 [![ci](https://github.com/airvzxf/moagan/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/airvzxf/moagan/actions/workflows/ci.yml)
 [![release](https://github.com/airvzxf/moagan/actions/workflows/release.yml/badge.svg)](https://github.com/airvzxf/moagan/actions/workflows/release.yml)
 [![codeql](https://github.com/airvzxf/moagan/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/airvzxf/moagan/actions/workflows/codeql.yml)
 [![cargo-audit](https://github.com/airvzxf/moagan/actions/workflows/cargo-audit.yml/badge.svg?branch=main)](https://github.com/airvzxf/moagan/actions/workflows/cargo-audit.yml)
 [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](https://github.com/airvzxf/moagan/blob/main/LICENSE)
-
-> **Archived (2026-12-07).** The Rust pipeline described below is frozen
-> at tag [`rust-final`](https://github.com/airvzxf/moagan/tree/rust-final)
-> and no longer maintained; its open issues and dependency PRs were
-> closed. Moagan is being rebuilt around a smaller idea: frontier models
-> from different vendors each write a full proposal, their decisions are
-> compared (consensus, unique ideas, conflicts, gaps), and the owner
-> adopts or rejects them in a decision ledger that feeds the next round.
-> The new prototype will live in this repository.
 
 > Multi-agent system for technical problems through massive solution exploration, curation, and ranking.
 
