@@ -99,12 +99,11 @@ git push origin main vX.Y.Z             # push the branch + the tag
 
 The workflow handles the binary build, SHA-256/512 checksums, CycloneDX
 SBOM, and the GitHub Release page. The maintainer (`@airvzxf`) is the
-only signer today. New tags are signed with the PGP Ed25519 key
-`C45BC7D2FF939BE4E68BE2444CC61D0BC2EBC674` (long ID
-`4CC61D0BC2EBC674`, committed to `.github/trusted-signers.asc`).
-Older tags were signed with `414687A3CD7E65B9` (GPG RSA, also in
-`.github/trusted-signers.asc`; the PGP-signed tags up to v0.24.0)
-and the SSH ED25519 key whose principal is `airvzxf@github`
+only signer today. Tags are signed with the PGP RSA key
+`82DE44111B30F91F55BCEB1F414687A3CD7E65B9` (long ID
+`414687A3CD7E65B9`, committed to `.github/trusted-signers.asc`).
+Some older tags were signed with
+the SSH ED25519 key whose principal is `airvzxf@github`
 (committed to `.github/trusted-signers`; most tags from v0.13.4 to
 v0.14.10).
 
